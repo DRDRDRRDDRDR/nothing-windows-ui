@@ -42,6 +42,9 @@ const CMD_GET_DUAL: u16 = 0xC027;
 const CMD_GET_DUAL_LIST: u16 = 0xC028;
 const CMD_GET_CODEC: u16 = 0xC029;
 const CMD_GET_CUSTOM_EQ: u16 = 0xC044;
+const CMD_GET_LISTENING_MODE: u16 = 0xC050;
+const CMD_GET_SPATIAL: u16 = 0xC04F;
+const CMD_GET_FIND_STATE: u16 = 0xC002;
 
 const CMD_SET_ANC: u16 = 0xF00F;
 const CMD_SET_EQ: u16 = 0xF010;
@@ -56,6 +59,8 @@ const CMD_SET_DUAL: u16 = 0xF01A;
 const CMD_SET_DUAL_DEVICE: u16 = 0xF01B;
 const CMD_SET_CODEC: u16 = 0xF01C;
 const CMD_SET_CUSTOM_EQ: u16 = 0xF041;
+const CMD_SET_LISTENING_MODE: u16 = 0xF01D;
+const CMD_SET_SPATIAL: u16 = 0xF052;
 
 /// The Nothing control service; Windows resolves it to the right RFCOMM channel via SDP.
 const NOTHING_SERVICE: GUID = GUID::from_u128(0xaeac4a03_dff5_498f_843a_34487cf133eb);
@@ -81,6 +86,11 @@ pub const ST_UNPAIRED: &str = "sem fones";
 pub const ST_DISCONNECTED: &str = "desligado";
 pub const ST_CONNECTING: &str = "a ligar";
 pub const ST_CONNECTED: &str = "ligado";
+pub const ST_RFCOMM: &str = "rfcomm bloqueado";
+
+/// Spatial audio modes indexed as the UI uses them: Off, Head Tracked, Fixed, Concert, Theatre, Game.
+const SPATIAL_BITS: [u64; 6] = [0, 0x01, 0x02, 0x08, 0x10, 0x20];
+const SPATIAL_WIRE: [(u8, u8); 6] = [(0, 0), (1, 1), (1, 0), (2, 0), (3, 0), (4, 0)];
 
 static MODEL_DATA: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../../models.json")).unwrap_or(Value::Null));
@@ -440,14 +450,23 @@ impl Ear {
         } else {
             (0..3).filter(|i| *i == 0 || hq & (1 << i) != 0).collect()
         };
+        let spatial = spec["spatial"].as_u64().unwrap_or(0);
+        let spatial_modes: Vec<usize> =
+            (0..6).filter(|i| *i == 0 || spatial & SPATIAL_BITS[*i] != 0).collect();
+        let has_case_gestures = spec["gestures"]
+            .as_array()
+            .is_some_and(|gs| gs.iter().any(|g| g["device"].as_u64() == Some(4)));
         let base = self.base();
         json!({
             "anc": anc != 0, "transparency": anc & 0x10 != 0, "levels": levels,
             "fit": spec["fit"], "bass_levels": spec["bass_levels"], "in_ear": spec["in_ear"],
             "eq_presets": spec["eq_presets"], "custom_eq": !spec["custom_eq"].is_null(),
+            "eq_values": spec["eq_values"], "listening_mode": spec["listening_mode"] == true,
             "dual": spec["dual"], "dual_reboot": spec["dual_reboot"], "single": spec["single"],
             "codecs": codecs, "codec_names": CODEC_NAMES, "gestures": spec["gestures"], "ring": spec["ring"],
-            "tested": base.is_none() || base.as_deref() == Some(TESTED_MODEL),
+            "spatial_modes": spatial_modes, "gesture_style": spec["gesture_style"],
+            "case_gestures": has_case_gestures,
+            "tested": base.is_none() || spec["tested"] == true,
         })
     }
 
@@ -470,18 +489,34 @@ impl Ear {
     }
 
     /// Ask the headset itself: Windows only knows the Bluetooth name, which can be renamed.
+    /// Runs on every connect (the buds answer within a second), so a model added to
+    /// models.json later is recognised without re-pairing.
     fn detect_model(&self, mac: &str) {
         let Some(link) = Link::open(mac, FAST_PAIR_SERVICE) else { return };
         link.set_timeout(2500);
         let mut buf = [0u8; 1024];
-        let model = link.read(&mut buf).and_then(|n| parse_model_id(&buf[..n]));
-        link.close();
-        if let Some(model) = model {
-            self.cfg.lock().unwrap().model_id = Some(model);
-            self.save_config();
-            (self.on_change)(Change::Name);
-            self.refresh_all(); // now we know what this model supports
+        let mut model = None;
+        for _ in 0..6 {
+            match link.read(&mut buf).and_then(|n| parse_model_id(&buf[..n])) {
+                Some(id) => {
+                    model = Some(id);
+                    break;
+                }
+                None => sleep(Duration::from_millis(500)),
+            }
         }
+        link.close();
+        let Some(model) = model else { return };
+        let mut cfg = self.cfg.lock().unwrap();
+        if cfg.model_id.as_deref() == Some(model.as_str()) && self.base().is_some() {
+            return;
+        }
+        cfg.model_id = Some(model);
+        cfg.case_last = None;
+        drop(cfg);
+        self.save_config();
+        (self.on_change)(Change::Name);
+        self.refresh_all(); // now we know what this model supports
     }
 
     // --- sending -----------------------------------------------------------------
@@ -522,7 +557,7 @@ impl Ear {
         let mut buf = [0u8; 1024];
         let first = if link.write(&self.packet(CMD_GET_BATTERY, &[])) { link.read(&mut buf) } else { None };
         match first {
-            Some(n) if buf[..n].starts_with(&[0x55, 0x60, 0x01]) => {
+            Some(n) if buf[..n].starts_with(&[0x55, 0x60, 0x01]) || buf[..n].starts_with(&[0x55, 0x20, 0x00]) => {
                 link.set_timeout(0);
                 let link = Arc::new(link);
                 *self.link.lock().unwrap() = Some(link.clone());
@@ -546,6 +581,11 @@ impl Ear {
             self.send(CMD_SET_LATENCY, &[0x01, 0x00]);
             sleep(Duration::from_millis(80));
         }
+        // The firmware lets detect_model() run every time instead of once per pairing, so
+        // nothing here depends on the cached model: read everything the cache mentions, and
+        // the listening-mode EQ + spatial audio (this app's newest features) regardless.
+        self.send(CMD_GET_FIRMWARE, &[]);
+        sleep(Duration::from_millis(80));
         let spec = self.spec();
         let truthy = |k: &str| match &spec[k] {
             Value::Bool(b) => *b,
@@ -553,18 +593,31 @@ impl Ear {
             Value::Null => false,
             _ => true,
         };
-        let mut cmds = vec![CMD_GET_BATTERY, CMD_GET_LATENCY, CMD_GET_FIRMWARE, CMD_GET_GESTURES];
+        let mut cmds = vec![CMD_GET_BATTERY, CMD_GET_LATENCY, CMD_GET_GESTURES];
+        let eq_cmd = if truthy("listening_mode") { CMD_GET_LISTENING_MODE } else { CMD_GET_EQ };
         for (key, cmd) in [
             ("anc", CMD_GET_ANC),
-            ("eq_presets", CMD_GET_EQ),
+            ("eq_presets", eq_cmd),
             ("bass_levels", CMD_GET_BASS),
             ("in_ear", CMD_GET_INEAR),
             ("dual", CMD_GET_DUAL),
             ("hq", CMD_GET_CODEC),
             ("custom_eq", CMD_GET_CUSTOM_EQ),
+            ("spatial", CMD_GET_SPATIAL),
+            ("ring", CMD_GET_FIND_STATE),
         ] {
             if truthy(key) {
                 cmds.push(cmd);
+            }
+        }
+        // Unknown models (first connection, cache not filled yet): ask for what every model
+        // here may have; a model without it answers nothing and the reads simply stop.
+        if self.base().is_none() {
+            for cmd in [CMD_GET_ANC, CMD_GET_LISTENING_MODE, CMD_GET_BASS, CMD_GET_INEAR, CMD_GET_DUAL,
+                        CMD_GET_CODEC, CMD_GET_CUSTOM_EQ, CMD_GET_SPATIAL, CMD_GET_FIND_STATE] {
+                if !cmds.contains(&cmd) {
+                    cmds.push(cmd);
+                }
             }
         }
         for cmd in cmds {
@@ -633,21 +686,31 @@ impl Ear {
                 return;
             };
             buf.drain(..i);
-            if buf.len() < 8 {
+            if buf.len() < 4 {
                 return;
             }
-            // 55 60 01 = reply with a CRC16 trailer; 55 00 01 = unsolicited push, no CRC.
-            let with_crc = buf[1] == 0x60;
-            if !(with_crc || buf[1] == 0x00) || buf[2] != 0x01 {
+            // Second header byte: 0x60 = reply carrying a CRC16 trailer, 0x00 / 0x20 = unsolicited push.
+            // The earbuds also answer with 0x20 for replies, so decide by the trailer, not the byte.
+            let crc_ok = |b: &Vec<u8>, n: usize| {
+                n >= 10 && crc16(&b[..n - 2]) == u16::from_le_bytes([b[n - 2], b[n - 1]])
+            };
+            let plen = buf[5] as usize | (buf[6] as usize) << 8;
+            let n = 8 + plen + 2;
+            let has_crc = if buf[1] == 0x60 {
+                true
+            } else if buf[1] == 0x20 {
+                buf.len() >= n && crc_ok(buf, n)
+            } else {
+                false
+            };
+            if buf[1] != 0x60 && buf[1] != 0x20 && buf[1] != 0x00 {
                 buf.remove(0);
                 continue;
             }
-            let plen = buf[5] as usize | (buf[6] as usize) << 8;
-            let n = 8 + plen + if with_crc { 2 } else { 0 };
             if buf.len() < n {
                 return;
             }
-            if with_crc && crc16(&buf[..n - 2]) != u16::from_le_bytes([buf[n - 2], buf[n - 1]]) {
+            if !has_crc {
                 buf.remove(0);
                 continue;
             }
@@ -690,7 +753,13 @@ impl Ear {
                 self.set("anc", json!(mode));
                 (self.on_change)(Change::Anc);
             }
-            0x401F | 0x4050 if !p.is_empty() => self.set("eq", json!(p[0])),
+             0x401F | 0x4050 if !p.is_empty() => {
+                // Listening-mode models only accept presets 0-6 (values above are power-on
+                // modes such as 8); show "no preset selected" instead of misreading them.
+                let listening = self.spec()["listening_mode"] == true;
+                let value = if listening && p[0] > 6 { Value::Null } else { json!(p[0]) };
+                self.set("eq", value);
+            }
             0x404E if p.len() > 1 => {
                 let level = if self.spec()["bass_levels"] == 3 {
                     BASS_WIRE_3_STAGE.iter().position(|w| *w == p[1]).map_or(1, |i| i + 1) as u8
@@ -708,12 +777,43 @@ impl Ear {
                     let side = match rec[0] {
                         2 => "left",
                         3 => "right",
+                        4 => "case",
                         6 => "single",
                         _ => continue,
                     };
                     g.entry(side).or_default().insert(format!("{}_{}", rec[1], rec[2]), rec[3]);
                 }
                 self.set("gestures", json!(g));
+            }
+            0x404F if !p.is_empty() => {
+                let (mode, head) = (p[0], p.get(1).copied().unwrap_or(0));
+                let index = if head == 1 {
+                    1
+                } else {
+                    match mode {
+                        0 => 0,
+                        1 => 2,
+                        2 => 3,
+                        3 => 4,
+                        4 => 5,
+                        _ => 0,
+                    }
+                };
+                self.set("spatial", json!(index));
+            }
+            0x4002 if !p.is_empty() => {
+                let mut ring = serde_json::Map::new();
+                for rec in p[1..].chunks_exact(2).take(p[0] as usize) {
+                    let name = match rec[0] {
+                        2 => "left",
+                        3 => "right",
+                        4 => "case",
+                        6 => "single",
+                        _ => continue,
+                    };
+                    ring.insert(name.into(), json!(rec[1] == 1));
+                }
+                self.set("ring", Value::Object(ring));
             }
             0xE00D if p.len() > 1 => {
                 *self.fit.lock().unwrap() = Some(json!({"left": p[0], "right": p[1], "time": now()}));
@@ -724,7 +824,7 @@ impl Ear {
             0x4029 if !p.is_empty() => {
                 self.set("codec", json!(if (p[0] as usize) < CODEC_NAMES.len() { p[0] } else { 0 }));
             }
-            0x4044 if p.len() >= 6 + 13 * 3 => {
+            0x4044 if p.len() >= 5 + 13 * 3 => {
                 // [count][total gain f32][per band: type u8, gain f32, freq f32, q f32]; peak, high, low
                 let gain = |i: usize| {
                     let at = 6 + 13 * i;
@@ -778,14 +878,26 @@ impl Ear {
                 spawn(move || ear.reader(link));
                 let ear = self.clone();
                 spawn(move || ear.refresh_all());
-                if self.cfg.lock().unwrap().model_id.is_none() {
+                let need_detect = {
+                    let cfg = self.cfg.lock().unwrap();
+                    cfg.model_id.as_deref().is_none_or(|id| {
+                        MODEL_DATA["ids"][id].as_str().is_none_or(|b| MODEL_DATA["models"].get(b).is_none())
+                    })
+                };
+                if need_detect {
                     let ear = self.clone();
                     let mac = mac.clone();
                     spawn(move || ear.detect_model(&mac));
                 }
             } else {
                 self.connect_requested.store(false, Ordering::Relaxed);
-                self.set_status(ST_DISCONNECTED);
+                // Bluetooth says the buds are up but the RFCOMM channel was refused: on
+                // Windows 11 this usually means the RFCOMM service is disabled.
+                if linked == Some(true) {
+                    self.set_status(ST_RFCOMM);
+                } else {
+                    self.set_status(ST_DISCONNECTED);
+                }
                 sleep(Duration::from_secs(3));
             }
             sleep(Duration::from_millis(1500));
@@ -864,10 +976,29 @@ impl Ear {
                 }
             }
             "eq" => {
-                self.send(CMD_SET_EQ, &[num("preset"), 0x00]);
+                let listening = self.spec()["listening_mode"] == true;
+                let (set_cmd, get_cmd) = if listening {
+                    (CMD_SET_LISTENING_MODE, CMD_GET_LISTENING_MODE)
+                } else {
+                    (CMD_SET_EQ, CMD_GET_EQ)
+                };
+                self.send(set_cmd, &[num("preset"), 0x00]);
                 self.set("eq", json!(num("preset")));
                 pause(200);
-                self.send(CMD_GET_EQ, &[]);
+                self.send(get_cmd, &[]);
+            }
+            "spatial" => {
+                let index = num("index");
+                let allowed = self.capabilities()["spatial_modes"]
+                    .as_array()
+                    .is_some_and(|m| m.iter().any(|v| *v == json!(index)));
+                if allowed && index < SPATIAL_WIRE.len() as u8 {
+                    let (mode, head) = SPATIAL_WIRE[index as usize];
+                    self.send(CMD_SET_SPATIAL, &[mode, head]);
+                    self.set("spatial", json!(index));
+                    pause(200);
+                    self.send(CMD_GET_SPATIAL, &[]);
+                }
             }
             "bass" => {
                 let three_stage = self.spec()["bass_levels"] == 3;
@@ -899,6 +1030,7 @@ impl Ear {
                 let dev = match a["side"].as_str() {
                     Some("left") => 0x02,
                     Some("right") => 0x03,
+                    Some("case") => 0x04,
                     _ => 0x06,
                 };
                 let button = a["button"].as_u64().unwrap_or(1) as u8;
@@ -913,6 +1045,8 @@ impl Ear {
                     Some("single") => self.send(CMD_RING, &[0x06, on]),
                     _ => self.send(CMD_RING, &[if a["side"] == "left" { 0x02 } else { 0x03 }, on]),
                 };
+                pause(200);
+                self.send(CMD_GET_FIND_STATE, &[]);
             }
             "fit_test" => {
                 *self.fit.lock().unwrap() = None;
@@ -922,10 +1056,16 @@ impl Ear {
                 let on = flag("enabled");
                 self.send(CMD_SET_DUAL, &[on as u8]);
                 self.set("dual", json!(on));
-                pause(300);
-                self.send(CMD_GET_DUAL, &[]);
-                if on {
-                    self.request_dual_list(true);
+                let reboot = self.spec()["dual_reboot"] == true;
+                if reboot {
+                    // The buds restart to apply this; the reconnect re-runs refresh_all and
+                    // reads the real state back. Querying now would show the pre-reboot value.
+                } else {
+                    pause(300);
+                    self.send(CMD_GET_DUAL, &[]);
+                    if on {
+                        self.request_dual_list(true);
+                    }
                 }
             }
             "dual_device" => {

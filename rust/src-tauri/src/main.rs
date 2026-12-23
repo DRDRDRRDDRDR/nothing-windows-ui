@@ -8,12 +8,13 @@ mod ear;
 
 use std::collections::HashSet;
 use std::mem::size_of;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
-use ear::{Change, Ear, ST_BT_OFF, ST_CONNECTED, ST_CONNECTING, ST_DISCONNECTED, ST_UNPAIRED};
+use ear::{Change, Ear, ST_BT_OFF, ST_CONNECTED, ST_CONNECTING, ST_DISCONNECTED, ST_RFCOMM, ST_UNPAIRED};
 use serde_json::{json, Value};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, MenuItem, SubmenuBuilder};
@@ -22,13 +23,14 @@ use tauri::{AppHandle, Manager, State, WebviewWindow, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
-use windows::core::w;
+use windows::core::{w, PCWSTR};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetForegroundWindow, GetSystemMetrics, GetWindowThreadProcessId, SetWindowPos, SystemParametersInfoW,
-    GA_ROOTOWNER, SM_CYSCREEN, SPI_GETWORKAREA, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNORMAL,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    FindWindowW, GetAncestor, GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowThreadProcessId,
+    SetWindowPos, SystemParametersInfoW, GA_ROOTOWNER, SM_CXSCREEN, SM_CYSCREEN, SPI_GETWORKAREA, SWP_NOACTIVATE,
+    SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNORMAL, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
 };
+// SM_CXSCREEN / SM_CYSCREEN are still used by hide() as a fallback work area.
 use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
 use winreg::RegKey;
 
@@ -178,6 +180,7 @@ fn status_line(ear: &Ear) -> String {
         ST_BT_OFF => ear.t("st_bt_off"),
         ST_CONNECTING => ear.t("st_connecting"),
         ST_UNPAIRED => ear.t("st_unpaired"),
+        ST_RFCOMM => ear.t("st_rfcomm"),
         _ => ear.t("tray_earbuds_off"),
     }
 }
@@ -293,8 +296,31 @@ fn hwnd_of(w: &WebviewWindow) -> Option<HWND> {
     w.hwnd().ok().map(|h| HWND(h.0))
 }
 
-/// Where the window rests: the bottom-right corner of the work area, like a Windows flyout.
-fn corner(w: &WebviewWindow) -> Option<(i32, i32)> {
+/// Which edge of the primary screen the Windows taskbar is docked to:
+/// 0 left, 1 top, 2 right, 3 bottom.
+fn taskbar_edge() -> u32 {
+    let Ok(hwnd) = (unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }) else { return 3 };
+    if hwnd.is_invalid() {
+        return 3;
+    }
+    let mut r = RECT::default();
+    if unsafe { GetWindowRect(hwnd, &mut r) }.is_err() {
+        return 3;
+    }
+    let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    if h > w {
+        if r.left <= 0 { 0 } else { 2 }
+    } else if r.top <= 0 {
+        1
+    } else if r.right >= sw && r.bottom >= sh {
+        3
+    } else {
+        3
+    }
+}
+
+fn work_area() -> Option<RECT> {
     let mut work = RECT::default();
     unsafe {
         SystemParametersInfoW(
@@ -305,13 +331,27 @@ fn corner(w: &WebviewWindow) -> Option<(i32, i32)> {
         )
         .ok()?;
     }
+    Some(work)
+}
+
+/// Where the window rests, and where its slide-in starts. Anchored to the corner of
+/// the work area next to the taskbar's notification area, so a taskbar on the left,
+/// top or right moves the panel with it instead of always opening bottom-right.
+fn corner(w: &WebviewWindow) -> Option<(i32, i32, i32)> {
+    let work = work_area()?;
     let margin = (FLYOUT_MARGIN * w.scale_factor().unwrap_or(1.0)).round() as i32;
     // Position by the visible area: the outer rect includes an invisible resize border.
     let (size, inner, outer) = (w.inner_size().ok()?, w.inner_position().ok()?, w.outer_position().ok()?);
-    Some((
-        work.right - margin - size.width as i32 - (inner.x - outer.x),
-        work.bottom - margin - size.height as i32 - (inner.y - outer.y),
-    ))
+    let (width, height) = (size.width as i32, size.height as i32);
+    let (dx, dy) = (inner.x - outer.x, inner.y - outer.y);
+    let edge = taskbar_edge();
+    let (x, y, from_y) = match edge {
+        0 => (work.left + margin - dx, work.bottom - margin - height - dy, work.bottom + height),
+        1 => (work.right - margin - width - dx, work.top + margin - dy, work.top - height),
+        2 => (work.right - margin - width - dx, work.bottom - margin - height - dy, work.bottom + height),
+        _ => (work.right - margin - width - dx, work.bottom - margin - height - dy, work.bottom + height),
+    };
+    Some((x, y, from_y))
 }
 
 fn move_to(hwnd: isize, x: i32, y: i32) {
@@ -340,27 +380,28 @@ fn slide(ctx: &Ctx, hwnd: isize, x: i32, from: i32, to: i32, time: Duration, eas
 
 fn show(app: &AppHandle) {
     let (Some(w), Some(ctx)) = (main_window(app), app.try_state::<Arc<Ctx>>()) else { return };
-    let (Some(hwnd), Some((x, y))) = (hwnd_of(&w), corner(&w)) else { return };
+    let (Some(hwnd), Some((x, y, from_y))) = (hwnd_of(&w), corner(&w)) else { return };
     ctx.visible.store(true, Ordering::Relaxed);
     let hwnd = hwnd.0 as isize;
-    let off_screen = unsafe { GetSystemMetrics(SM_CYSCREEN) };
-    move_to(hwnd, x, off_screen);
+    move_to(hwnd, x, from_y);
     let _ = w.show();
     let _ = w.set_focus();
     let ctx = ctx.inner().clone();
     spawn(move || {
-        slide(&ctx, hwnd, x, off_screen, y, SLIDE_IN, true);
+        slide(&ctx, hwnd, x, from_y, y, SLIDE_IN, true);
     });
 }
 
 fn hide(app: &AppHandle) {
     let (Some(w), Some(ctx)) = (main_window(app), app.try_state::<Arc<Ctx>>()) else { return };
     let was_visible = ctx.visible.swap(false, Ordering::Relaxed);
-    let (Some(hwnd), Ok(pos)) = (hwnd_of(&w), w.outer_position()) else { return };
+    let (Some(hwnd), Ok(pos), Ok(size)) = (hwnd_of(&w), w.outer_position(), w.outer_size()) else { return };
     let hwnd = hwnd.0 as isize;
     let ctx = ctx.inner().clone();
     spawn(move || {
-        let off_screen = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+        let work = work_area().unwrap_or(RECT { left: 0, top: 0, right: 0, bottom: unsafe { GetSystemMetrics(SM_CYSCREEN) } });
+        let mid = work.top + (work.bottom - work.top) / 2;
+        let off_screen = if pos.y < mid { work.top - size.height as i32 - 40 } else { work.bottom + size.height as i32 + 40 };
         if !was_visible || slide(&ctx, hwnd, pos.x, pos.y, off_screen, SLIDE_OUT, false) {
             let _ = w.hide();
         }
@@ -506,9 +547,53 @@ fn build_tray(app: &AppHandle, ear: &Ear) -> tauri::Result<TrayIcon> {
         .build(app)
 }
 
+/// Headless check for smoke tests: connects to the paired earbuds once, waits for
+/// the first full state read, writes the snapshot JSON to `out` and exits.
+fn run_selftest(out: &str, config_path: PathBuf) {
+    // The app detects the model and re-reads its state, so allow for a few reconnects.
+    let deadline = Instant::now() + Duration::from_secs(70);
+    let worker = {
+        let ear = Ear::new(config_path, Box::new(|_| {}));
+        let handle = ear.clone();
+        spawn(move || handle.run());
+        ear
+    };
+    let start = Instant::now();
+    let mut probe: Vec<String> = Vec::new();
+    while Instant::now() < deadline {
+        let snap = worker.snapshot();
+        let connected = snap["status"] == ST_CONNECTED;
+        let model_known = worker.cfg.lock().unwrap().model_id.is_some();
+        let has_battery = snap["state"]["battery"].as_object().is_some_and(|b| !b.is_empty());
+        let has_anc = snap["state"].get("anc").is_some();
+        let has_eq = snap["state"].get("eq").is_some();
+        probe.push(format!("{:>5}ms status={} model={} keys={:?}", start.elapsed().as_millis(),
+            snap["status"], snap["name"],
+            snap["state"].as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()).unwrap_or_default()));
+        if connected && model_known && has_battery && has_anc && has_eq {
+            break;
+        }
+        sleep(Duration::from_millis(500));
+    }
+    sleep(Duration::from_secs(2)); // let the remaining refresh replies arrive
+    let snap = worker.snapshot();
+    let _ = std::fs::write(format!("{out}.log"), probe.join("\n"));
+    let _ = std::fs::write(out, serde_json::to_string_pretty(&snap).unwrap_or_default());
+    worker.shutdown();
+    std::process::exit(0);
+}
+
 fn main() {
-    let start_hidden = std::env::args().any(|a| a == "--tray");
     ear::init_winsock();
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--selftest") {
+        let out = args.get(i + 1).cloned().unwrap_or_else(|| "selftest.json".into());
+        let appdata = std::env::var("APPDATA").unwrap_or_default();
+        let cfg = PathBuf::from(appdata).join("local.nothingwindowsui.app").join("config.json");
+        run_selftest(&out, cfg);
+        return;
+    }
+    let start_hidden = args.iter().any(|a| a == "--tray");
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
         .plugin(tauri_plugin_notification::init())

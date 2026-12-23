@@ -11,13 +11,15 @@
 
 ## Not tested yet
 
-- **Other models.** Only the Nothing Ear (a) has been tested. Everything else relies on data from the ear-web project, and the app shows a warning. Controls may not match, or may not work.
+- **Other models.** The Nothing Ear (a), Nothing Ear (1) and CMF Buds Neo have been tested. Everything else relies on data from the ear-web project (and the PairFree Buds Neo report), and the app shows a warning. Controls may not match, or may not work.
 - **On the Ear (a):** changing the codec, switching dual connection on or off, and disconnecting another device from the list.
-- **Screen scaling above 100%, multiple monitors, and taskbars not at the bottom of the screen.** The panel opens in the bottom-right of the primary screen.
+- **Screen scaling above 100% and multiple monitors.** The panel now follows the Windows taskbar position (bottom, left, top or right), but it still opens on the primary screen.
+- **RFCOMM on Windows 11.** If the earbuds are paired and Bluetooth is on but the app stays on "Bluetooth connected, RFCOMM refused", enable "Bluetooth Device (RFCOMM Protocol TDI)" in Windows Bluetooth settings or Device Manager. The app now reports this state instead of silently showing "Disconnected".
+- **Dual connection on models that reboot to apply it** (CMF Buds Pro 2): the app keeps the toggled state while the earbuds restart and re-reads it after reconnecting.
 
 ## Limitations
 
-- Models with a different EQ command (CMF Buds, Buds 2, Buds 2a, Buds 2 Plus, Buds Pro 2, Clip Pro, Headphone Pro) don't show EQ presets yet, as the correct values aren't known.
+- CMF Buds 2, CMF Buds Pro 2 and CMF Buds Neo use listening-mode EQ commands; their EQ presets and custom EQ are now shown using the CMF preset list. Models with other EQ preset layouts (CMF Buds, Buds 2a, Buds 2 Plus, Clip Pro, Headphone Pro) still don't show EQ presets yet.
 - Not all features of the Nothing X app are here, such as firmware updates, whose process isn't public.
 - If you rename your earbuds to something without "Nothing" or "CMF" before the app first sees them, it may not find them.
 - Translations other than Portuguese haven't been reviewed by native speakers.
@@ -25,4 +27,4 @@
 
 ## Unconfirmed
 
-- During testing, the earbuds once dropped from the PC shortly after a reconnect, with no obvious cause. It didn't happen when repeated. If it happens to you, please [open an issue](https://github.com/noiab3d/nothing-windows-ui/issues).
+- During testing, the earbuds once dropped from the PC shortly after a reconnect, with no obvious cause. It didn't happen when repeated. If it happens to you, please [open an issue](https://github.com/DRDRDRRDDRDR/nothing-windows-ui/issues).

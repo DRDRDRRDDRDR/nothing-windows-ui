@@ -263,7 +263,7 @@
 
     <section class="card gcard" id="gesture-card">
       <h2 class="mono"><span data-i18n="gestures"></span><b></b></h2>
-      <div class="seg" id="g-side"><button data-v="left" class="sel" data-i18n="left"></button><button data-v="right" data-i18n="right"></button></div>
+      <div class="seg" id="g-side"><button data-v="left" class="sel" data-i18n="left"></button><button data-v="right" data-i18n="right"></button><button data-v="case" data-i18n="case" hidden></button></div>
       <div id="gestures"></div>
     </section>
 
@@ -277,6 +277,10 @@
         <div class="t" data-i18n="codec" style="margin-bottom:8px"></div>
         <div class="seg" id="codec"></div>
         <div class="confirm" id="codec-confirm" hidden><p id="codec-warn"></p><div><button class="cta" id="codec-yes" data-i18n="confirm"></button><button class="cta ghost" id="codec-no" data-i18n="cancel"></button></div></div>
+      </div>
+      <div class="row" id="spatial-row" hidden>
+        <div class="t" data-i18n="spatial"></div>
+        <select id="spatial"></select>
       </div>
       <div class="sub">
         <div class="tools">
@@ -467,6 +471,8 @@ function applyLang(code) {
   $$("[data-ring]").forEach(renderRingLabel);
   $$(".seg").forEach(movePill);  // label widths changed
   renderGestures();
+  renderEQ(caps);
+  renderSpatial(caps);
   if ($("#custom-eq").children.length) renderCustomEq();
   $("#fit").dataset.phase = "";  // rebuild its text
   renderFit(null);
@@ -523,20 +529,54 @@ $$(".seg").forEach(seg => {
   new ResizeObserver(() => movePill(seg)).observe(seg);
 });
 
+function gestureText(label) {
+  if (caps.gesture_style === "tap") {
+    const key = label + "_tap";
+    if ((I18N[lang] || {})[key] || (I18N.en || {})[key]) return T(key);
+  }
+  return T(label);
+}
+function gesturesForSide(side) {
+  const all = caps.gestures || [];
+  const dev = side === "case" ? 4 : side === "left" ? 2 : side === "right" ? 3 : 6;
+  let defs = all.filter(d => d.device === dev);
+  if (!defs.length && dev !== 4) defs = all.filter(d => (d.device || 2) !== 4);
+  return defs;
+}
 function renderGestures() {
-  const g = (state.gestures || {})[caps.single ? "single" : gSide] || {};
-  $("#gestures").innerHTML = (caps.gestures || []).map(def => {
+  const side = caps.single ? "single" : gSide;
+  const g = (state.gestures || {})[side] || {};
+  $("#gestures").innerHTML = gesturesForSide(side).map(def => {
     const key = `${def.button}_${def.type}`, cur = g[key];
     // "Noise control" (10) can also cycle just two of the modes: 20, 21, 22.
     const ops = def.ops.flatMap(o => o === 10 && caps.transparency ? [10, 22, 20, 21] : [o]);
     if (cur !== undefined && !ops.includes(cur)) ops.push(cur);
     const label = o => OP_LABELS[o] ? T(OP_LABELS[o]) : `${T("a_other")} (${o})`;
-    return `<div class="row"><div class="t">${T(def.label)}</div>
+    return `<div class="row"><div class="t">${gestureText(def.label)}</div>
       <select data-type="${def.type}" data-button="${def.button}" ${cur === undefined ? "disabled" : ""}>
       ${ops.map(o => `<option value="${o}" ${o === cur ? "selected" : ""}>${label(o)}</option>`).join("")}</select></div>`;
   }).join("");
-  $$("#gestures select").forEach(sel => sel.onchange = () => act({ action: "gesture", side: caps.single ? "single" : gSide,
+  $$("#gestures select").forEach(sel => sel.onchange = () => act({ action: "gesture", side,
     button: +sel.dataset.button, type: +sel.dataset.type, value: +sel.value }));
+}
+
+/* EQ presets: the standard "sound modes" set, or the listening-mode presets
+   (Dirac OPTEO / POP / Rock / ... / Custom) some newer CMF models use. */
+const DEFAULT_EQ = [
+  { value: 0, label: "eq_balanced" }, { value: 3, label: "eq_bass" }, { value: 2, label: "eq_treble" },
+  { value: 1, label: "eq_voice" }, { value: 5, label: "eq_custom_chip", custom: true },
+];
+function eqDefs(c) { return c.eq_values && c.eq_values.length ? c.eq_values : DEFAULT_EQ; }
+function renderEQ(c) {
+  $("#eq").innerHTML = eqDefs(c).map(d => `<button class="chip" data-v="${d.value}"${d.custom ? ` data-custom="1" style="grid-column: 1 / -1"` : ""}><span>${T(d.label)}</span><i></i></button>`).join("");
+}
+const SPATIAL_KEYS = ["spatial_off", "spatial_head", "spatial_fixed", "spatial_concert", "spatial_theatre", "spatial_game"];
+function renderSpatial(c) {
+  const sel = $("#spatial");
+  if (!sel) return;
+  const modes = c.spatial_modes || [];
+  sel.innerHTML = modes.map(i => `<option value="${i}">${T(SPATIAL_KEYS[i])}</option>`).join("");
+  if (state.spatial !== undefined) sel.value = String(state.spatial);
 }
 
 /* Show only what the connected model has. */
@@ -547,17 +587,22 @@ function applyCaps(c) {
   show("#anc-card", c.anc);
   $('#anc [data-v="transparency"]').hidden = !c.transparency;
   $$("#nc-level button").forEach(b => { b.hidden = !c.levels.includes(b.dataset.v); });
+  renderEQ(c);
   show("#eq", c.eq_presets);
-  show("#eq-custom-chip", c.custom_eq);
   $("#bass-level").innerHTML = Array.from({ length: c.bass_levels }, (_, i) => `<button data-v="${i + 1}"></button>`).join("");
   show("#bass-row", c.bass_levels > 0);
   $("#bass-row").classList.toggle("sub", c.eq_presets);
   show("#sound-card", c.eq_presets || c.bass_levels > 0);
   show("#gesture-card", (c.gestures || []).length > 0);
-  show("#g-side", !c.single);
+  $('#g-side [data-v="case"]').hidden = !c.case_gestures;
+  if (!c.case_gestures && gSide === "case") gSide = "left";
+  show("#g-side", !c.single || c.case_gestures);
+  selectIn($("#g-side"), c.single ? "left" : gSide);
   show("#inear-row", c.in_ear);
   show("#dual-row", c.dual);
   show("#codec-row", (c.codecs || []).length > 1);
+  renderSpatial(c);
+  show("#spatial-row", (c.spatial_modes || []).length > 1);
   $("#codec").querySelectorAll("button").forEach(b => b.remove());
   (c.codecs || []).forEach(i => $("#codec").insertAdjacentHTML("beforeend", `<button data-v="${i}">${c.codec_names[i]}</button>`));
   show("#fit-btn", c.fit);
@@ -657,6 +702,7 @@ function paint(snap) {
     "a ligar": ["st_connecting", "off_connecting_t", "off_connecting_d"],
     "bluetooth desligado": ["st_bt_off", "off_bt_t", "off_bt_d"],
     "sem fones": ["st_unpaired", "off_unpaired_t", "off_unpaired_d"],
+    "rfcomm bloqueado": ["st_rfcomm", "off_rfcomm_t", "off_rfcomm_d"],
   }[st] || ["st_disconnected", "off_disc_t", "off_disc_d"];
   s.querySelector("span").textContent = T(on ? "st_connected" : OFF[0]);
   const title = (snap.name || "Nothing").replace(/^Nothing\s+/i, "").toUpperCase();
@@ -665,7 +711,7 @@ function paint(snap) {
   $("#offline").hidden = on; $("#controls").hidden = !on; $("#bat-card").hidden = !on;
   $("#off-title").textContent = T(OFF[1]);
   $("#off-text").textContent = T(OFF[2]);
-  $("#bt-open").hidden = !btOff; $("#off-scan").hidden = btOff;
+  $("#bt-open").hidden = !(btOff || st === "rfcomm bloqueado"); $("#off-scan").hidden = btOff;
   $("#bud-connect").hidden = st !== "desligado";
   if (snap.caps && JSON.stringify(snap.caps) !== capsKey) { capsKey = JSON.stringify(snap.caps); applyCaps(snap.caps); }
   if (snap.theme && snap.theme !== theme && Date.now() - themeBusy > 2000) { theme = snap.theme; applyTheme(theme); }
@@ -683,16 +729,26 @@ function paint(snap) {
   $("#nc-level").hidden = !anc.startsWith("nc") || (caps.levels || []).length < 2;
   selectIn($("#nc-level"), anc);
   $$("#eq .chip").forEach(b => b.classList.toggle("sel", +b.dataset.v === state.eq));
-  $("#eq-custom").hidden = state.eq !== 5 || caps.custom_eq;
-  $("#custom-eq").hidden = state.eq !== 5 || !caps.custom_eq;
+  const customChip = $("#eq .chip[data-custom]");
+  const isCustom = !!customChip && +customChip.dataset.v === state.eq;
+  $("#eq-custom").hidden = !isCustom || caps.custom_eq;
+  $("#custom-eq").hidden = !isCustom || !caps.custom_eq;
   if (state.custom_eq) customEq = { ...state.custom_eq };
-  if (caps.custom_eq && state.eq === 5) renderCustomEq();
+  if (caps.custom_eq && isCustom) renderCustomEq();
   $("#dual").checked = !!state.dual;
   renderDualList(state.dual_list, state.dual);
   if (state.codec !== undefined) selectIn($("#codec"), state.codec);
+  if (state.spatial !== undefined) $("#spatial").value = String(state.spatial);
   if (state.bass) renderBass(state.bass);
   if (state.inear !== undefined) $("#inear").checked = state.inear;
   if (state.latency !== undefined) $("#latency").checked = state.latency;
+  if (state.ring) {
+    for (const side of ["left", "right"]) {
+      if (state.ring[side] !== undefined) ringing[side] = !!state.ring[side];
+      $("#dev-" + side).classList.toggle("ring", !!ringing[side]);
+    }
+    $$("[data-ring]").forEach(renderRingLabel);
+  }
   if (document.activeElement?.tagName !== "SELECT") renderGestures();
   renderFit(snap.fit);
 }
@@ -715,10 +771,13 @@ $("#nc-level").onclick = e => { const v = e.target.dataset.v; if (!v) return; se
 $("#eq").onclick = e => {
   const b = e.target.closest(".chip"); if (!b) return;
   $$("#eq .chip").forEach(x => x.classList.toggle("sel", x === b));
-  $("#custom-eq").hidden = +b.dataset.v !== 5;
-  if (+b.dataset.v === 5) renderCustomEq();
+  const isCustom = b.dataset.custom === "1";
+  $("#custom-eq").hidden = !isCustom || !caps.custom_eq;
+  $("#eq-custom").hidden = !isCustom || caps.custom_eq;
+  if (isCustom && caps.custom_eq) renderCustomEq();
   act({ action: "eq", preset: +b.dataset.v });
 };
+$("#spatial").onchange = e => act({ action: "spatial", index: +e.target.value });
 const bassLevel = () => $$("#bass-level button.f").length || 1;
 $("#bass-on").onchange = e => { const b = { enabled: e.target.checked, level: bassLevel() }; renderBass(b); act({ action: "bass", ...b }); };
 $("#bass-level").onclick = e => { const v = +e.target.dataset.v; if (!v) return; const b = { enabled: true, level: v }; renderBass(b); act({ action: "bass", ...b }); };

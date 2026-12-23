@@ -1,3 +1,5 @@
+> **Maintained fork** of [noiab3d/nothing-windows-ui](https://github.com/noiab3d/nothing-windows-ui) (upstream has been inactive since 2026-11).
+
 # Nothing Windows UI
 
 An **unofficial**, free system tray app to control Nothing earbuds on Windows: battery, noise control, EQ, gestures and more. Think of it as the Nothing X phone app, on your PC.
@@ -13,7 +15,7 @@ An **unofficial**, free system tray app to control Nothing earbuds on Windows: b
 
 ## Download
 
-Get the installer from the [latest release](https://github.com/noiab3d/nothing-windows-ui/releases/latest):
+Get the installer from the [latest release](https://github.com/DRDRDRRDDRDR/nothing-windows-ui/releases/latest):
 
 | Your PC | File |
 |---|---|
@@ -30,8 +32,8 @@ Windows SmartScreen will warn you, because the installer isn't code-signed: choo
 
 - **Battery** of each earbud and the case, also on the tray icon as dot-matrix digits
 - **Noise control**: cancellation levels, transparency, off
-- **Sound**: EQ presets, custom EQ, Bass Enhance
-- **Gestures** for each earbud
+- **Sound**: EQ presets, custom EQ, Bass Enhance, spatial audio (on models that support it)
+- **Gestures** for each earbud and the case (case controls on CMF Buds Pro 2)
 - **Dual connection**: see and disconnect the devices your earbuds are connected to
 - **Audio quality**: AAC / LDAC where supported
 - **Disconnect / connect** the earbuds from the PC, so they're free to connect to your phone
@@ -46,10 +48,10 @@ The app asks the earbuds which model they are, then shows only the controls that
 
 | Status | Models |
 |---|---|
-| **Tested** | Nothing Ear (a) |
-| **Not tested** (shows a warning in the app) | Nothing Ear, Ear (1), Ear (2), Ear (3), Ear (3a), Ear (open), Ear (stick), Headphone (1), Headphone (1) Pro, Headphone (a); CMF Buds, Buds 2, Buds 2a, Buds 2 Plus, Buds Pro, Buds Pro 2, Clip Pro, Headphone Pro, Neckband Pro |
+| **Tested** | Nothing Ear (a), Nothing Ear (1), CMF Buds Neo |
+| **Not tested** (shows a warning in the app) | Nothing Ear, Ear (2), Ear (3), Ear (3a), Ear (open), Ear (stick), Headphone (1), Headphone (1) Pro, Headphone (a); CMF Buds, Buds 2, Buds 2a, Buds 2 Plus, Buds Pro, Buds Pro 2, Clip Pro, Headphone Pro, Neckband Pro |
 
-Have one of the untested models? Please [report how it went](https://github.com/noiab3d/nothing-windows-ui/issues/new?template=model_report.md): that's the most useful contribution right now.
+Have one of the untested models? Please [report how it went](https://github.com/DRDRDRRDDRDR/nothing-windows-ui/issues/new?template=model_report.md): that's the most useful contribution right now.
 
 See also the [known issues](KNOWN_ISSUES.md).
 
@@ -77,7 +79,7 @@ The protocol knowledge and the per-model data come from the community project [e
 
 This is an independent, non-commercial community project. It is **not affiliated with, endorsed by or sponsored by Nothing Technology Limited**.
 
-"Nothing", "CMF" and all related names, logos, products and trademarks belong to Nothing Technology Limited. The author claims no ownership of any of them and makes no money from this project. The dot-matrix artwork in this app was drawn for it and uses no Nothing logos or images. If Nothing Technology would like something changed or removed, please [open an issue](https://github.com/noiab3d/nothing-windows-ui/issues).
+"Nothing", "CMF" and all related names, logos, products and trademarks belong to Nothing Technology Limited. The author claims no ownership of any of them and makes no money from this project. The dot-matrix artwork in this app was drawn for it and uses no Nothing logos or images. If Nothing Technology would like something changed or removed, please [open an issue](https://github.com/DRDRDRRDDRDR/nothing-windows-ui/issues).
 
 The source code is licensed under the [GNU GPL v3](LICENSE), and is provided without warranty. It uses a reverse-engineered protocol, so use it at your own risk.
 
