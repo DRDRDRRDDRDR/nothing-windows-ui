@@ -81,7 +81,13 @@ jobs:
         if: matrix.target == 'x86_64-pc-windows-msvc'
         shell: pwsh
         run: |
-          $exe = "rust/src-tauri/target/${{ matrix.target }}/debug/nothing-windows-ui.exe"
+          # Start-Process needs the exe path resolved from the repo root; the default working
+          # directory of a pwsh step points at the workspace container, not the checkout.
+          $exe = Join-Path $env:GITHUB_WORKSPACE "rust/src-tauri/target/${{ matrix.target }}/debug/nothing-windows-ui.exe"
+          if (-not (Test-Path $exe)) {
+            Write-Error "The build did not produce $exe"
+            exit 1
+          }
           $attempt = 0
           $passed = $false
           while ($attempt -lt 3 -and -not $passed) {
