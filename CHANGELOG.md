@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1
+
+- Chinese text is readable: the panel now asks for a CJK face (Microsoft YaHei / PingFang SC / Source Han Sans) instead of letting the Latin-only bundled fonts merge stray glyphs, drops the wide letter-spacing that made 9-10px text fuzzy, and keeps the dot-matrix heading and "01" card numbers only for Latin.
+- Fixed gesture rows being duplicated and mislabelled in Chinese (a second "Double tap" row showed as "Double double").
+- Fixed the spatial audio row landing outside the earbud card, which shifted the card numbering.
+- Ring / fit buttons hide on models that have neither.
+- Every switch now shows an On/Off word next to it.
+- Simplified Chinese rewritten in Nothing X wording (这台电脑, 左耳响铃, 降噪, 通透, …).
+
 ## 1.2.0
 
 - Chinese (Simplified) translation, picked automatically on Chinese Windows and available in the language menu.
