@@ -1,0 +1,178 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x64
+            target: x86_64-pc-windows-msvc
+            runs-on: windows-latest
+          - name: arm64
+            target: aarch64-pc-windows-msvc
+            runs-on: windows-11-arm
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/src-tauri -> target
+          key: ${{ matrix.name }}
+
+      - name: Prepare embedded UI
+        working-directory: rust
+        run: node sync-ui.js
+
+      - name: Check the data files
+        run: |
+          python -c "import json; json.load(open('i18n.json', encoding='utf-8')); json.load(open('models.json', encoding='utf-8')); print('json ok')"
+          python -m py_compile tools/make_models.py
+
+      - name: Check the UI script
+        run: |
+          node -e "const fs=require('fs');const h=fs.readFileSync('ui.html','utf8');const s=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);fs.writeFileSync('script-check.js',s.reduce((a,b)=>a.length>b.length?a:b));"
+          node --check script-check.js
+
+      - name: Cargo check
+        working-directory: rust/src-tauri
+        run: cargo check --locked --target ${{ matrix.target }}
+
+      - name: Cargo clippy
+        working-directory: rust/src-tauri
+        run: cargo clippy --locked --target ${{ matrix.target }} -- -D warnings
+
+      - name: Cargo test
+        working-directory: rust/src-tauri
+        run: cargo test --locked --target ${{ matrix.target }}
+
+      # The earbuds only answer over Bluetooth, so the app can't be smoke-tested unattended.
+      # This proves the binary starts, stays up and passes its single-instance guard, which
+      # needs the tray, WebView2, the embedded UI and the Bluetooth worker to come up.
+      # CI runners have no Bluetooth adapter and a fresh WebView2 profile, so the first runs
+      # are allowed to fail; what must hold is that the app comes up on a retry, which a
+      # persistent crash never does.
+      - name: Smoke test the app
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        shell: pwsh
+        run: |
+          $exe = "rust/src-tauri/target/${{ matrix.target }}/debug/nothing-windows-ui.exe"
+          $attempt = 0
+          $passed = $false
+          while ($attempt -lt 3 -and -not $passed) {
+            $attempt++
+            $proc = Start-Process -FilePath $exe -ArgumentList '--tray' -PassThru
+            Start-Sleep -Seconds 15
+            $proc.Refresh()
+            if ($proc.HasExited) {
+              Write-Output "attempt $attempt`: the app exited with code $($proc.ExitCode)"
+              Start-Sleep -Seconds 5
+              continue
+            }
+            $second = Start-Process -FilePath $exe -ArgumentList '--tray' -PassThru -Wait
+            if ($second.ExitCode -ne 0) {
+              Write-Output "attempt $attempt`: the second instance exited with code $($second.ExitCode)"
+              Stop-Process -Id $proc.Id -Force
+              Start-Sleep -Seconds 5
+              continue
+            }
+            $passed = $true
+            Stop-Process -Id $proc.Id -Force
+            Write-Output "attempt $attempt`: the app stayed up for 15 s and the second instance handed over."
+          }
+          if (-not $passed) {
+            Write-Error "The app never came up in 3 attempts, so CI keeps this red: please look at it."
+            exit 1
+          }
+
+  bundle:
+    name: Build installers
+    needs: check
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x64
+            target: x86_64-pc-windows-msvc
+            runs-on: windows-latest
+          - name: arm64
+            target: aarch64-pc-windows-msvc
+            runs-on: windows-11-arm
+    runs-on: ${{ matrix.runs-on }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/src-tauri -> target
+          key: bundle-${{ matrix.name }}
+
+      - name: Install the Tauri CLI
+        working-directory: rust
+        run: npm ci
+
+      - name: Build MSI and NSIS installers
+        working-directory: rust
+        run: npx tauri build --target ${{ matrix.target }} --bundles msi,nsis
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nothing-windows-ui-${{ matrix.name }}
+          path: |
+            rust/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
+            rust/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      - name: Attach the installers to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref }}".Replace("refs/tags/", "")
+          $files = @()
+          $files += Get-ChildItem -Path "rust/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi" | ForEach-Object { $_.FullName }
+          $files += Get-ChildItem -Path "rust/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe" | ForEach-Object { $_.FullName }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Nothing Windows UI $tag" --generate-notes --latest
+          }
+          foreach ($file in $files) {
+            gh release upload $tag $file --clobber
+          }

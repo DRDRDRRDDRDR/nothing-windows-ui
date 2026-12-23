@@ -773,7 +773,7 @@ impl Ear {
             0x4042 => self.set("firmware", json!(String::from_utf8_lossy(p))),
             0x4018 if !p.is_empty() => {
                 let mut g: BTreeMap<&str, BTreeMap<String, u8>> = BTreeMap::new();
-                for rec in p[1..].chunks_exact(4).take(p[0] as usize) {
+                for rec in p[1..].as_chunks::<4>().0.iter().take(p[0] as usize) {
                     let side = match rec[0] {
                         2 => "left",
                         3 => "right",
@@ -803,7 +803,7 @@ impl Ear {
             }
             0x4002 if !p.is_empty() => {
                 let mut ring = serde_json::Map::new();
-                for rec in p[1..].chunks_exact(2).take(p[0] as usize) {
+                for rec in p[1..].as_chunks::<2>().0.iter().take(p[0] as usize) {
                     let name = match rec[0] {
                         2 => "left",
                         3 => "right",
