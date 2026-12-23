@@ -39,7 +39,7 @@ Windows SmartScreen will warn you, because the installer isn't code-signed: choo
 - **Disconnect / connect** the earbuds from the PC, so they're free to connect to your phone
 - **In-ear detection**, **low latency** (re-applied each time the earbuds connect), **find my earbuds**, **ear tip fit test**
 - Detects the Bluetooth state and whether your earbuds are connected
-- Light and OLED themes; English, Portuguese, Spanish, French, German and Italian
+- Light and OLED themes; English, Portuguese, Spanish, French, German, Italian and Chinese
 - Starts with Windows, stays in the tray, notifies on connection and low battery
 
 ## Supported models

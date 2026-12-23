@@ -12,3 +12,4 @@ node_modules/
 rust/ui/
 rust/src-tauri/target/
 rust/src-tauri/gen/
+script-check.js

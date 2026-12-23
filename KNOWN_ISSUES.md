@@ -22,7 +22,7 @@
 - CMF Buds 2, CMF Buds Pro 2 and CMF Buds Neo use listening-mode EQ commands; their EQ presets and custom EQ are now shown using the CMF preset list. Models with other EQ preset layouts (CMF Buds, Buds 2a, Buds 2 Plus, Clip Pro, Headphone Pro) still don't show EQ presets yet.
 - Not all features of the Nothing X app are here, such as firmware updates, whose process isn't public.
 - If you rename your earbuds to something without "Nothing" or "CMF" before the app first sees them, it may not find them.
-- Translations other than Portuguese haven't been reviewed by native speakers.
+- Translations other than Portuguese and Chinese haven't been reviewed by native speakers.
 - There are no automatic updates yet: download new versions from the Releases page.
 
 ## Unconfirmed

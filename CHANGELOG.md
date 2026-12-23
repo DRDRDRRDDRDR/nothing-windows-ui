@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Chinese (Simplified) translation, picked automatically on Chinese Windows and available in the language menu.
+- The other five translations now cover every label added for the newer CMF models (EQ presets, spatial audio, tap/case gestures, RFCOMM hint) instead of falling back to English.
+- Installers are now named after the version they contain.
+
 ## Unreleased
 
 - Added CMF Buds Neo (B193, Fast Pair id B9A055): battery, noise control, listening-mode EQ presets and custom EQ, Bass Enhance, spatial audio, gestures, dual connection and low latency.
