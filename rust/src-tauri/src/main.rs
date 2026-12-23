@@ -313,9 +313,10 @@ fn taskbar_edge() -> u32 {
         if r.left <= 0 { 0 } else { 2 }
     } else if r.top <= 0 {
         1
-    } else if r.right >= sw && r.bottom >= sh {
-        3
     } else {
+        // A bar that hugs the bottom of the primary screen (docked, auto-hidden or floating):
+        // treated as bottom, which is also the fallback when there is no taskbar window.
+        let _docked_bottom = r.right >= sw && r.bottom >= sh;
         3
     }
 }
