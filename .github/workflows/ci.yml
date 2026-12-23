@@ -71,6 +71,12 @@ jobs:
         working-directory: rust/src-tauri
         run: cargo test --locked --target ${{ matrix.target }}
 
+      # `cargo check` only analyses the crate; the smoke test below needs a real binary.
+      - name: Cargo build
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        working-directory: rust/src-tauri
+        run: cargo build --locked --target ${{ matrix.target }}
+
       # The earbuds only answer over Bluetooth, so the app can't be smoke-tested unattended.
       # This proves the binary starts, stays up and passes its single-instance guard, which
       # needs the tray, WebView2, the embedded UI and the Bluetooth worker to come up.
