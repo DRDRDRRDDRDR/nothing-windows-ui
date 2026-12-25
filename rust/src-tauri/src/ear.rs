@@ -77,7 +77,15 @@ const ANC_MODES: [(u8, &str); 6] = [
     (0x04, "nc_adaptive"),
 ];
 const CODEC_NAMES: [&str; 3] = ["AAC", "LHDC", "LDAC"];
-const BASS_WIRE_3_STAGE: [u8; 3] = [0, 5, 10];
+
+/// Mode byte from an ANC reply: `[count][04][00][01][mode][00]` (firmware 1.0.1.69) or the
+/// older `[count][mode]` shape. Prefers the field the current firmware uses.
+fn anc_mode_from_payload(p: &[u8]) -> Option<u8> {
+    if p.len() >= 5 && p[3] == 0x01 {
+        return Some(p[4]);
+    }
+    p.get(1).copied()
+}const BASS_WIRE_3_STAGE: [u8; 3] = [0, 5, 10];
 /// The only model this app has actually been run against.
 const TESTED_MODEL: &str = "B162";
 
@@ -749,7 +757,12 @@ impl Ear {
                 (self.on_change)(Change::Battery);
             }
             0x401E | 0xE003 if p.len() > 1 => {
-                let mode = ANC_MODES.iter().find(|m| m.0 == p[1]).map_or("unknown", |m| m.1);
+                // [count][0x04][0x00][0x01][mode][0x00] — the mode is field 4, not the first
+                // byte. Reading p[1] (always 0x04) made every mode look like "nc_adaptive",
+                // so the UI snapped back and noise control appeared dead.
+                let mode = anc_mode_from_payload(p)
+                    .and_then(|m| ANC_MODES.iter().find(|a| a.0 == m))
+                    .map_or("unknown", |a| a.1);
                 self.set("anc", json!(mode));
                 (self.on_change)(Change::Anc);
             }

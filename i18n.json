@@ -145,7 +145,12 @@
   "switch_off": "Off",
   "st_rfcomm": "Bluetooth connected, RFCOMM refused",
   "off_rfcomm_t": "RFCOMM DISABLED?",
-  "off_rfcomm_d": "Bluetooth is connected, but the earbuds' serial service (RFCOMM) refused to open. Enable Bluetooth Device (RFCOMM Protocol TDI) in Windows Bluetooth settings or Device Manager, then take the earbuds out of the case again."
+  "off_rfcomm_d": "Bluetooth is connected, but the earbuds' serial service (RFCOMM) refused to open. Enable Bluetooth Device (RFCOMM Protocol TDI) in Windows Bluetooth settings or Device Manager, then take the earbuds out of the case again.",
+  "bass_enhance": "Bass Enhance",
+  "fw_prefix": "FW",
+  "dur_min": "{n} min ago",
+  "dur_hour": "{n} h ago",
+  "dur_day": "{n} d ago"
  },
  "pt": {
   "language_name": "Português",
@@ -293,7 +298,12 @@
   "switch_off": "Desligado",
   "st_rfcomm": "Bluetooth ligado, RFCOMM recusado",
   "off_rfcomm_t": "RFCOMM DESATIVADO?",
-  "off_rfcomm_d": "O Bluetooth está ligado, mas o serviço série dos fones (RFCOMM) recusou abrir. Ativa «Dispositivo Bluetooth (TDI do protocolo RFCOMM)» nas definições de Bluetooth do Windows ou no Gestor de Dispositivos e tira outra vez os fones da caixa."
+  "off_rfcomm_d": "O Bluetooth está ligado, mas o serviço série dos fones (RFCOMM) recusou abrir. Ativa «Dispositivo Bluetooth (TDI do protocolo RFCOMM)» nas definições de Bluetooth do Windows ou no Gestor de Dispositivos e tira outra vez os fones da caixa.",
+  "bass_enhance": "Reforço de graves",
+  "fw_prefix": "FW",
+  "dur_min": "há {n} min",
+  "dur_hour": "há {n} h",
+  "dur_day": "há {n} d"
  },
  "es": {
   "language_name": "Español",
@@ -441,7 +451,12 @@
   "switch_off": "Desactivado",
   "st_rfcomm": "Bluetooth conectado, RFCOMM rechazado",
   "off_rfcomm_t": "¿RFCOMM DESACTIVADO?",
-  "off_rfcomm_d": "El Bluetooth está conectado, pero el servicio serie de los auriculares (RFCOMM) rechazó la conexión. Activa «Dispositivo Bluetooth (TDI de protocolo RFCOMM)» en la configuración de Bluetooth o en el Administrador de dispositivos y vuelve a sacar los auriculares del estuche."
+  "off_rfcomm_d": "El Bluetooth está conectado, pero el servicio serie de los auriculares (RFCOMM) rechazó la conexión. Activa «Dispositivo Bluetooth (TDI de protocolo RFCOMM)» en la configuración de Bluetooth o en el Administrador de dispositivos y vuelve a sacar los auriculares del estuche.",
+  "bass_enhance": "Refuerzo de graves",
+  "fw_prefix": "FW",
+  "dur_min": "hace {n} min",
+  "dur_hour": "hace {n} h",
+  "dur_day": "hace {n} d"
  },
  "fr": {
   "language_name": "Français",
@@ -589,7 +604,12 @@
   "switch_off": "Désactivé",
   "st_rfcomm": "Bluetooth connecté, RFCOMM refusé",
   "off_rfcomm_t": "RFCOMM DÉSACTIVÉ ?",
-  "off_rfcomm_d": "Le Bluetooth est connecté, mais le service série des écouteurs (RFCOMM) a refusé de s'ouvrir. Activez « Périphérique Bluetooth (TDI du protocole RFCOMM) » dans les paramètres Bluetooth de Windows ou le Gestionnaire de périphériques, puis ressortez les écouteurs du boîtier."
+  "off_rfcomm_d": "Le Bluetooth est connecté, mais le service série des écouteurs (RFCOMM) a refusé de s'ouvrir. Activez « Périphérique Bluetooth (TDI du protocole RFCOMM) » dans les paramètres Bluetooth de Windows ou le Gestionnaire de périphériques, puis ressortez les écouteurs du boîtier.",
+  "bass_enhance": "Renfort des basses",
+  "fw_prefix": "FW",
+  "dur_min": "il y a {n} min",
+  "dur_hour": "il y a {n} h",
+  "dur_day": "il y a {n} j"
  },
  "de": {
   "language_name": "Deutsch",
@@ -737,7 +757,12 @@
   "switch_off": "Aus",
   "st_rfcomm": "Bluetooth verbunden, RFCOMM abgelehnt",
   "off_rfcomm_t": "RFCOMM DEAKTIVIERT?",
-  "off_rfcomm_d": "Bluetooth ist verbunden, aber der serielle Dienst der Ohrhörer (RFCOMM) hat das Öffnen abgelehnt. Aktiviere „Bluetooth-Gerät (RFCOMM-Protokoll-TDI)“ in den Bluetooth-Einstellungen von Windows oder im Geräte-Manager und nimm die Ohrhörer erneut aus dem Case."
+  "off_rfcomm_d": "Bluetooth ist verbunden, aber der serielle Dienst der Ohrhörer (RFCOMM) hat das Öffnen abgelehnt. Aktiviere „Bluetooth-Gerät (RFCOMM-Protokoll-TDI)“ in den Bluetooth-Einstellungen von Windows oder im Geräte-Manager und nimm die Ohrhörer erneut aus dem Case.",
+  "bass_enhance": "Bass-Verstärkung",
+  "fw_prefix": "FW",
+  "dur_min": "vor {n} Min.",
+  "dur_hour": "vor {n} Std.",
+  "dur_day": "vor {n} T."
  },
  "it": {
   "language_name": "Italiano",
@@ -885,7 +910,12 @@
   "switch_off": "Disattivo",
   "st_rfcomm": "Bluetooth connesso, RFCOMM rifiutato",
   "off_rfcomm_t": "RFCOMM DISATTIVATO?",
-  "off_rfcomm_d": "Il Bluetooth è connesso, ma il servizio seriale degli auricolari (RFCOMM) ha rifiutato l'apertura. Attiva «Dispositivo Bluetooth (TDI protocollo RFCOMM)» nelle impostazioni Bluetooth di Windows o nel Gestione dispositivi, poi estrai di nuovo gli auricolari dalla custodia."
+  "off_rfcomm_d": "Il Bluetooth è connesso, ma il servizio seriale degli auricolari (RFCOMM) ha rifiutato l'apertura. Attiva «Dispositivo Bluetooth (TDI protocollo RFCOMM)» nelle impostazioni Bluetooth di Windows o nel Gestione dispositivi, poi estrai di nuovo gli auricolari dalla custodia.",
+  "bass_enhance": "Potenziamento bassi",
+  "fw_prefix": "FW",
+  "dur_min": "{n} min fa",
+  "dur_hour": "{n} h fa",
+  "dur_day": "{n} g fa"
  },
  "zh": {
   "language_name": "简体中文",
@@ -1006,7 +1036,7 @@
   "connect": "连接耳机",
   "ring_all": "响铃",
   "stop_all": "停止响铃",
-  "eq_dirac": "Dirac OPTEO",
+  "eq_dirac": "Dirac 音效",
   "eq_pop": "流行",
   "eq_rock": "摇滚",
   "eq_classical": "古典",
@@ -1033,6 +1063,11 @@
   "switch_off": "关",
   "st_rfcomm": "蓝牙已连接，但 RFCOMM 被拒绝",
   "off_rfcomm_t": "RFCOMM 未启用？",
-  "off_rfcomm_d": "蓝牙已经连通，但耳机的串口服务（RFCOMM）拒绝打开。请到 Windows 蓝牙设置或设备管理器中启用「蓝牙设备（RFCOMM 协议 TDI）」，然后把耳机放回充电盒再取出。"
+  "off_rfcomm_d": "蓝牙已经连通，但耳机的串口服务（RFCOMM）拒绝打开。请到 Windows 蓝牙设置或设备管理器中启用「蓝牙设备（RFCOMM 协议 TDI）」，然后把耳机放回充电盒再取出。",
+  "bass_enhance": "低音增强",
+  "fw_prefix": "固件",
+  "dur_min": "{n} 分钟前",
+  "dur_hour": "{n} 小时前",
+  "dur_day": "{n} 天前"
  }
 }

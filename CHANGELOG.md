@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.5
+
+- Chinese interface typography, done properly this time: one font stack per role with a CJK
+  fallback built in (`--sans` / `--mono` / `--dot`), and `html:lang(zh)` only tunes metrics
+  (tracking, size). No per-element overrides, no `!important`, no inline `--mono` writes. The
+  dot-matrix heading, the percentage digits and the card numbers switch to the plain CJK face
+  in Chinese, so no slashed zero (`⊕1`) and no dot-matrix mush.
+- The UI build stamp is injected by `sync-ui.js` from `tauri.conf.json`, and `build.rs` fails
+  the build when the embedded `ui/index.html` does not carry that exact version: a stale panel
+  can no longer be baked into an installer.
+- Card numbering is recomputed on every paint, so a disconnect (which hides the control cards)
+  no longer leaves the last connected number behind.
+- `Dirac OPTEO` is shown as `Dirac 音效` in Chinese; the time units (`2 分钟前` / `1 小时前` /
+  `1 天前`) and `Bass Enhance` (`低音增强`) are translated too; still 151 keys in all 7 languages.
+- Fixed noise control doing nothing on CMF Buds Neo: the earbuds answer `02 04 00 01 05 00`
+  and the mode lives in byte 5, but the code read byte 2 (always `04`), so every mode parsed
+  as `nc_adaptive` and the panel snapped back. Verified on the device: off / transparency /
+  active NC now read back correctly.
+
 ## 1.2.1
 
 - Chinese text is readable: the panel now asks for a CJK face (Microsoft YaHei / PingFang SC / Source Han Sans) instead of letting the Latin-only bundled fonts merge stray glyphs, drops the wide letter-spacing that made 9-10px text fuzzy, and keeps the dot-matrix heading and "01" card numbers only for Latin.

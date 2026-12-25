@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pt">
 <head>
+<meta name="ui-build" content="__UI_BUILD_STAMP__">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nothing Windows UI</title>
@@ -14,8 +15,11 @@
   :root {
     --bg: #f4f4f2; --grid: #dadad6; --card: #ffffff; --ink: #000000; --ink2: #5c5c5c; --ink3: #a3a3a0;
     --line: #e6e6e2; --soft: #efefec; --soft2: #e4e4e0; --off: #dcdcd8; --inv: #ffffff; --red: #d71921;
-    --mono: "Space Mono", ui-monospace, monospace;
-    --dot: "Doto", "Space Mono", monospace;
+    /* One stack per role, CJK fallback included: the bundled faces carry Latin glyphs only,
+       so Chinese needs a system face right behind them. Chinese then only tunes metrics. */
+    --sans: "Space Grotesk", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", "Noto Sans SC", sans-serif;
+    --mono: "Space Mono", ui-monospace, "Microsoft YaHei UI", "Microsoft YaHei", monospace;
+    --dot: "Doto", "Space Mono", "Microsoft YaHei UI", monospace;
   }
   :root[data-theme="oled"] {
     --bg: #000000; --grid: #141414; --card: #000000; --ink: #ffffff; --ink2: #8c8c8c; --ink3: #4d4d4d;
@@ -27,33 +31,42 @@
     background-color: var(--bg);
     background-image: radial-gradient(var(--grid) 1px, transparent 1.3px);
     background-size: 12px 12px;
-    color: var(--ink); font-family: "Space Grotesk", "Segoe UI", sans-serif; font-size: 13px;
+    color: var(--ink); font-family: var(--sans); font-size: 13px;
     user-select: none; overflow: hidden; display: flex; flex-direction: column;
   }
-  :root[data-theme="oled"] { --ink2: #a8a8a8; --ink3: #5f5f5f; }
+  :root[data-theme="oled"] { --ink2: #a8a8a8; --ink3: #808080; }
 
-  /* Chinese lettering: the bundled faces are Latin-only, so WebView2 merges glyphs from
-     whatever it finds. Name the CJK faces explicitly and give them a little more weight,
-     or 9-13px text melts into the black background. */
-  :lang(zh), :root[data-lang="zh"] body {
-    font-family: "Space Grotesk", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", "Noto Sans SC", sans-serif;
-  }
-  :root[data-lang="zh"] .mono {
-    font-family: "Space Mono", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", monospace;
-    letter-spacing: .04em; font-size: 10px; font-weight: 700;
-  }
-  :root[data-lang="zh"] .dot {
-    font-family: "Space Grotesk", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-    font-weight: 700; letter-spacing: .02em;
-  }
-  :root[data-lang="zh"] .dev .lbl { font-size: 10px; letter-spacing: 0; font-weight: 700; }
-  :root[data-lang="zh"] .anc .mono, :root[data-lang="zh"] .tools .mono { font-size: 9.5px; letter-spacing: 0; }
-  :root[data-lang="zh"] .card h2 { letter-spacing: .02em; }
-  :root[data-lang="zh"] header h1 { font-size: 21px; }
-  :root[data-lang="zh"] .chip { font-size: 13px; }
-  :root[data-lang="zh"] .card h2, :root[data-lang="zh"] .row .t, :root[data-lang="zh"] select, :root[data-lang="zh"] .note, :root[data-lang="zh"] .confirm p { line-height: 1.45; }
+
+
   .mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em; font-size: 9.5px; }
   .dot { font-family: var(--dot); font-weight: 800; }
+
+  /* strongest possible: literal font names + !important, so no cascade rule can win */
+  html[lang="zh"] #name, html[data-lang="zh"] #name,
+  html[lang="zh"] .dot, html[data-lang="zh"] .dot,
+  html[lang="zh"] .dev .pct, html[data-lang="zh"] .dev .pct,
+  html[lang="zh"] .dev .pct small, html[data-lang="zh"] .dev .pct small {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", "Noto Sans SC", sans-serif !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
+  }
+
+
+  /* Chinese tones down what Latin needs and Chinese does not: the 0.12em tracking, and the
+     two display faces (Space Mono's slashed zero, Doto's dot matrix) which read as mush at
+     9-13px. These rules sit after the base ones on purpose: same specificity, later wins. */
+  :is(html[lang="zh"], html[data-lang="zh"]) .mono { font-family: var(--sans); letter-spacing: .02em; font-size: 10.5px; font-weight: 700; text-transform: none; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .dot, :is(html[lang="zh"], html[data-lang="zh"]) #name, :is(html[lang="zh"], html[data-lang="zh"]) .dev .pct { font-family: var(--sans); font-weight: 700; letter-spacing: .02em; }
+  :is(html[lang="zh"], html[data-lang="zh"]) header h1 { font-size: 20px; letter-spacing: .03em; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .card h2 { font-size: 11.5px; letter-spacing: .02em; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .card h2 b { font-family: var(--sans); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; color: var(--ink2); }
+  :is(html[lang="zh"], html[data-lang="zh"]) .dev .pct { font-family: var(--sans); font-size: 22px; font-weight: 700; letter-spacing: 0; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .dev .lbl { font-size: 11px; letter-spacing: 0; font-weight: 700; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .seg button { font-family: var(--sans); font-size: 11px; letter-spacing: 0; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .anc .mono, :is(html[lang="zh"], html[data-lang="zh"]) .tools .mono { font-size: 11px; letter-spacing: 0; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .band .val, :is(html[lang="zh"], html[data-lang="zh"]) .fit b { font-family: var(--sans); font-weight: 700; }
+  :is(html[lang="zh"], html[data-lang="zh"]) footer { font-size: 10px; letter-spacing: .02em; font-weight: 700; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .row .t, :is(html[lang="zh"], html[data-lang="zh"]) select, :is(html[lang="zh"], html[data-lang="zh"]) .note, :is(html[lang="zh"], html[data-lang="zh"]) .confirm p { line-height: 1.45; }
 
   /* header */
   header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 8px 16px; }
@@ -73,8 +86,7 @@
   main > * { flex: none; }
   main::-webkit-scrollbar { width: 4px; } main::-webkit-scrollbar-thumb { background: var(--off); border-radius: 2px; }
 
-  .card { background: var(--card); border-radius: 18px; padding: 13px 14px; margin-bottom: 6px; border: 1px solid var(--line); }
-  .card h2 { margin: 0 0 10px; display: flex; justify-content: space-between; color: var(--ink2); font-weight: 400; }
+  .card { background: var(--card); border-radius: 18px; padding: 13px 14px; margin-bottom: 6px; border: 1px solid var(--line); }  .card h2 { margin: 0 0 10px; display: flex; justify-content: space-between; color: var(--ink2); font-weight: 400; }
   .card h2 b { color: var(--ink3); font-weight: 400; }
   .sub { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
   .row + .sub { margin-top: 0; padding-top: 10px; }  /* same rhythm as the rows above */
@@ -182,9 +194,9 @@
   .tog input:checked + span::after { transform: translateX(16px); }
 
   /* the "on / off" word next to each switch, so a row reads at a glance */
-  .row .state { flex: none; color: var(--ink2); font-size: 11px; min-width: 28px; text-align: right; }
+  .row .state { flex: none; color: var(--ink2); font-size: 11px; min-width: 28px; text-align: right; margin-left: auto; margin-right: 2px; }
   .row .state.on { color: var(--ink); font-weight: 700; }
-  :root[data-lang="zh"] .row .state { font-size: 11.5px; }
+  :is(html[lang="zh"], html[data-lang="zh"]) .row .state { font-size: 11.5px; }
 
   select { appearance: none; border: 1px solid var(--line); background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%23888' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 9px center;
     border-radius: 9px; padding: 5px 24px 5px 9px; font: inherit; font-size: 12px; color: var(--ink); cursor: pointer; max-width: 58%; }
@@ -193,8 +205,8 @@
   #g-side { margin-bottom: 8px; }
 
   /* round tool buttons (same language as the noise-control buttons) */
-  .tools { display: grid; grid-template-columns: repeat(3, 1fr); }
-  .tools button { border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; color: var(--ink); font: inherit; }
+  .tools { display: flex; justify-content: center; gap: 10px; }
+  .tools button { width: 92px; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; color: var(--ink); font: inherit; }
   .tools .ic { width: 44px; height: 44px; border-radius: 50%; background: var(--soft); color: var(--ink); display: grid; place-items: center; transition: background .2s, color .2s; }
   .tools button:hover .ic { background: var(--soft2); }
   .tools .mono { color: var(--ink2); font-size: 8.5px; letter-spacing: .08em; }
@@ -282,7 +294,7 @@
       <div class="note" id="eq-custom" data-i18n="eq_custom" hidden></div>
       <div id="custom-eq" hidden></div>
       <div class="sub bass" id="bass-row">
-        <div class="t">Bass Enhance</div>
+        <div class="t" data-i18n="bass_enhance"></div>
         <div class="bassdots" id="bass-level"></div>
         <label class="tog"><input type="checkbox" id="bass-on"><span></span></label>
       </div>
@@ -330,7 +342,7 @@
     <div class="row"><div class="t" data-i18n="language"></div><select id="language"></select></div>
   </section>
 
-  <footer class="mono"><span id="fw">FW --</span><a id="quit" data-i18n="quit"></a></footer>
+  <footer class="mono"><span id="fw">FW --</span><span id="ui-stamp" style="opacity:.5;margin-left:6px">__UI_BUILD_STAMP__</span><a id="quit" data-i18n="quit"></a></footer>
 </main>
 
 <script>
@@ -499,8 +511,8 @@ let I18N = {}, lang = "en";
 const T = key => (I18N[lang] || {})[key] || (I18N.en || {})[key] || key;
 function applyLang(code) {
   lang = code;
-  // Chinese has no dotted/alphanumeric display forms: the dot-matrix heading and the
-  // "01 / 02" card numbers come out as mush, so those switch to plain lettering.
+  // Fonts are chosen in CSS by :lang(zh); this records the language for :lang() and for
+  // the stylesheet's CJK rules, nothing else.
   document.documentElement.dataset.lang = code;
   $("#dual-list").dataset.key = "";
   document.documentElement.lang = code;
@@ -528,7 +540,9 @@ let caps = {}, capsKey = "", customEq = { bass: 0, mid: 0, treble: 0 };
 /* ---------- render ---------- */
 function ago(t) {
   const m = Math.floor((Date.now() / 1000 - t) / 60);
-  return m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" : Math.floor(m / 1440) + " d";
+  if (m < 60) return T("dur_min").replace("{n}", m);
+  if (m < 1440) return T("dur_hour").replace("{n}", Math.floor(m / 60));
+  return T("dur_day").replace("{n}", Math.floor(m / 1440));
 }
 
 // stale: last known reading (the case only reports while a bud is docked in it)
@@ -662,11 +676,23 @@ function applyCaps(c) {
   ["left", "right", "case"].forEach(k => show("#dev-" + k, !c.single));
   show("#dev-single", c.single);
   $("#devices").classList.toggle("one", c.single);
-  let n = 0;  // number the visible cards
-  $$("section.card").forEach(sec => { const b = sec.querySelector("h2 b"); if (b && !sec.hidden) b.textContent = String(++n).padStart(2, "0"); });
+  numberCards();
   // The earbud tools (ring left / ring right / fit test) only make sense when the model has them.
   $("#earbud-tools").hidden = !(c.fit || c.ring);
   renderGestures();
+}
+
+/* Number the cards that are actually visible right now. A card can be hidden by its own
+   `hidden` attribute or by a hidden ancestor (#controls while disconnected), so check both
+   with offsetParent. Runs on every paint, so a disconnect no longer leaves "05" behind. */
+function numberCards() {
+  let n = 0;
+  $$("section.card").forEach(sec => {
+    const b = sec.querySelector("h2 b");
+    if (!b) return;
+    const visible = !sec.hidden && sec.offsetParent !== null;
+    b.textContent = visible ? String(++n).padStart(2, "0") : "";
+  });
 }
 
 /* Custom EQ: -6..+6 per band. */
@@ -775,7 +801,10 @@ function paint(snap) {
   else renderDev("case", snap.case_last, !!snap.case_last);
   $("#autostart").checked = !!snap.autostart;
   $("#notifications").checked = !!snap.notifications;
-  $("#fw").textContent = "FW " + (state.firmware || "--");
+  $("#fw").textContent = T("fw_prefix") + " " + (state.firmware || "--");
+  // Runs before the early return so a disconnect (which hides every control card) renumbers
+  // the cards that remain instead of leaving the last connected number, e.g. "05".
+  numberCards();
   if (Date.now() - busy < 1200 || !on) return;  // don't fight with a click in progress
   const anc = state.anc || "";
   selectIn($("#anc"), anc.startsWith("nc") ? "nc" : anc);
