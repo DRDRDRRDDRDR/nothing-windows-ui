@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.6
+
+- Fixed the mix going completely silent after reconnecting when "Hands-Free AG Audio" is
+  disabled in Windows sound settings (and the 16 kHz mono playback when it is enabled). Root
+  cause: Elgato Wave Link 3.5 saves a mix's physical output as a render endpoint GUID in its
+  `Settings.json`, and it had saved the Bluetooth Hands-Free (HFP) endpoint under the
+  "CMF Buds Neo Stereo" name. With HFP disabled that endpoint is gone, so Wave Link's pipeline
+  fails with `AUDCLNT_E_DEVICE_INVALIDATED` on every reconnect. On each earbud connect the app
+  now looks for that misbinding (an output entry whose endpoint belongs to `BTHHFENUM` /
+  "Hands-Free AG Audio" while the A2DP endpoint for the same headset is present), points it at
+  the A2DP endpoint, and restarts Wave Link so it reloads the settings. The original file is
+  kept as `Settings.json.nothing-ui.bak` and each repair is logged to
+  `%APPDATA%\local.nothingwindowsui.app\audio-repair.log`. `--repair-audio` runs the same
+  check from the command line.
+
 ## 1.2.5
 
 - Chinese interface typography, done properly this time: one font stack per role with a CJK

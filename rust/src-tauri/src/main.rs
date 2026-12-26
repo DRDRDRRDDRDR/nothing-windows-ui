@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ear;
+mod wavelink;
 
 use std::collections::HashSet;
 use std::mem::size_of;
@@ -592,6 +593,19 @@ fn main() {
         let appdata = std::env::var("APPDATA").unwrap_or_default();
         let cfg = PathBuf::from(appdata).join("local.nothingwindowsui.app").join("config.json");
         run_selftest(&out, cfg);
+        return;
+    }
+    if args.iter().any(|a| a == "--repair-audio") {
+        match wavelink::repair_if_needed() {
+            Some(msg) => {
+                wavelink::log(&format!("repaired: {msg}"));
+                println!("repaired: {msg}");
+            }
+            None => {
+                wavelink::log("check: no Wave Link misbinding found");
+                println!("no change");
+            }
+        }
         return;
     }
     let start_hidden = args.iter().any(|a| a == "--tray");

@@ -891,6 +891,13 @@ impl Ear {
                 spawn(move || ear.reader(link));
                 let ear = self.clone();
                 spawn(move || ear.refresh_all());
+                // Wave Link can bind a mix's output to the Hands-Free (HFP) endpoint
+                // instead of A2DP, which leaves it silent once HFP is disabled.
+                spawn(|| {
+                    if let Some(msg) = crate::wavelink::repair_if_needed() {
+                        crate::wavelink::log(&format!("repaired: {msg}"));
+                    }
+                });
                 let need_detect = {
                     let cfg = self.cfg.lock().unwrap();
                     cfg.model_id.as_deref().is_none_or(|id| {

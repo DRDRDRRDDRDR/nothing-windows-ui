@@ -1,6 +1,6 @@
 [package]
 name = "nothing-windows-ui"
-version = "1.2.5"
+version = "1.2.6"
 description = "Unofficial system tray control panel for Nothing earbuds on Windows"
 edition = "2021"
 
@@ -27,6 +27,7 @@ features = [
     "Win32_Graphics_Dwm",
     "Win32_Media_Audio",
     "Win32_Networking_WinSock",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_IO",
     "Win32_System_Threading",
     "Win32_UI_Shell",
